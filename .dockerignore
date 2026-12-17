@@ -1,0 +1,35 @@
+# Docker build 忽略文件（不要把这些打进镜像）
+
+# ========== 前端 ==========
+frontend/node_modules
+frontend/*.log
+frontend/.vite
+
+# ========== 后端 ==========
+backend/__pycache__
+backend/**/__pycache__
+backend/*.pyc
+backend/data/storage          # Chroma 本地缓存（用 VOLUME 挂）
+backend/.env                   # 绝对不能打真实 Key！
+
+# ========== 仓库/IDE/日志 ==========
+.git
+.github
+.idea
+.vscode
+*.log
+*.tmp
+.DS_Store
+
+# ========== 部署产物 ==========
+ide-rag-deploy/
+ide-rag-deploy.zip
+_package_deploy.py
+build-esbuild.js
+
+# ========== 本地虚拟环境 ==========
+.venv
+venv
+env/
+.env
+.env.local

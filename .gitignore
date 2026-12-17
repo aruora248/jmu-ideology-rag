@@ -1,0 +1,33 @@
+# Git — 防止误提交敏感文件
+
+# 🔴 绝对不要提交真实 API Key
+.env
+.env.local
+.env.*.local
+
+# 🔴 本地虚拟环境 & 依赖
+.venv/
+venv/
+node_modules/
+__pycache__/
+*.pyc
+
+# 🔴 本地数据库 & 缓存
+backend/data/storage/
+*.db
+*.sqlite
+*.sqlite3
+
+# 🟡 IDE & 系统
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# 🟡 部署产物（从 dist 和 ide-rag-deploy/ 部署，不要 commit）
+ide-rag-deploy/
+ide-rag-deploy.zip
+
+# 🟡 调试日志
+*.log
+_nohup.out

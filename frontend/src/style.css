@@ -1,0 +1,68 @@
+/**
+ * 集美大学 · 智能思政助手
+ * 颜色主题（取自集美大学校徽视觉风格）：
+ *   主色   集大红   #8B2323   （校徽深红外圈）
+ *   辅色   嘉庚黄   #C9A962   （校徽金色装饰）
+ *   点缀   诚毅蓝   #2A5580   （稳重理性）
+ *   背景   书卷米   #F7F4EF   （温暖书卷感）
+ */
+:root {
+  --jmu-red: #8B2323;
+  --jmu-red-light: #B84040;
+  --jmu-red-dark: #6A1818;
+  --jmu-gold: #C9A962;
+  --jmu-gold-light: #E0C98A;
+  --jmu-blue: #2A5580;
+  --jmu-ink: #1F1F1F;
+  --jmu-ink-light: #4A4A4A;
+  --jmu-bg: #F7F4EF;
+  --jmu-panel: #FFFFFF;
+  --jmu-border: #E8E1D3;
+  --jmu-muted: #8A8577;
+  --jmu-warn-bg: #FEF3E2;
+  --jmu-warn-text: #B8860B;
+
+  --radius: 14px;
+  --radius-sm: 8px;
+
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+               "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body, #app { height: 100%; }
+body {
+  background: var(--jmu-bg);
+  color: var(--jmu-ink);
+  font-size: 14px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+button { cursor: pointer; border: none; font: inherit; background: none; }
+input, textarea, select { font: inherit; }
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-thumb { background: #D5CDC0; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #B8AF9E; }
+
+/* ========== 集美大学 logo（纯 CSS，不依赖外部图片） ========== */
+.jmu-logo {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 40%, #9C2F2F 0%, var(--jmu-red) 60%, var(--jmu-red-dark) 100%);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--jmu-gold-light);
+  font-weight: 700; font-size: 11px;
+  letter-spacing: 1px;
+  box-shadow: 0 2px 8px rgba(139, 35, 35, 0.25);
+  border: 2px solid var(--jmu-gold);
+  position: relative;
+  flex-shrink: 0;
+}
+.jmu-logo::before {
+  content: "";
+  position: absolute; inset: 3px;
+  border-radius: 50%;
+  border: 1px solid rgba(201, 169, 98, 0.5);
+}
+.jmu-logo span { position: relative; z-index: 1; }
