@@ -25,6 +25,8 @@ class LLMService:
             self._client = OpenAI(
                 api_key=settings.llm_api_key,
                 base_url=settings.llm_base_url,
+                timeout=60,      # 单次请求最长 60 秒，避免无限等待
+                max_retries=1,   # 失败最多重试一次
             )
         return self._client
 
@@ -35,6 +37,8 @@ class LLMService:
             self._async = AsyncOpenAI(
                 api_key=settings.llm_api_key,
                 base_url=settings.llm_base_url,
+                timeout=60,
+                max_retries=1,
             )
         return self._async
 

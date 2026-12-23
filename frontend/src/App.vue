@@ -1,6 +1,47 @@
 <template>
   <div class="app">
-    <!-- ========== 左侧：聊天主区 ========== -->
+    <!-- ========== 左侧：侧边栏（画像/成长/知识库） ========== -->
+    <aside v-show="showSidebar" class="sidebar">
+      <div class="sidebar-brand">
+        <div class="jmu-logo small"><span>1918</span></div>
+        <div class="sidebar-brand-text">
+          <div class="brand-main">集美大学</div>
+          <div class="brand-sub">JIMEI UNIVERSITY</div>
+        </div>
+      </div>
+
+      <div class="sidebar-tabs">
+        <button
+          v-for="tab in tabs"
+          :key="tab.key"
+          :class="{ active: activeTab === tab.key }"
+          @click="activeTab = tab.key"
+        >
+          {{ tab.icon }} {{ tab.label }}
+        </button>
+      </div>
+
+      <!-- KeepAlive：防止切 tab 组件销毁导致表单数据丢失 -->
+      <div class="sidebar-content">
+        <KeepAlive>
+          <ProfilePanel
+            v-if="activeTab === 'profile'"
+            :key="'profile'"
+            :model-value="profile"
+            @save="saveProfile"
+            @clear="clearProfile"
+          />
+          <GrowthPanel
+            v-else-if="activeTab === 'growth'"
+            :key="'growth'"
+            :profile="profile"
+          />
+          <KnowledgePanel v-else :key="'knowledge'" />
+        </KeepAlive>
+      </div>
+    </aside>
+
+    <!-- ========== 右侧：聊天主区 ========== -->
     <div class="chat-area">
       <header class="chat-header">
         <div class="title">
@@ -49,6 +90,7 @@
           :sources="m.sources"
           :chunks-used="m.chunksUsed"
           :min-score="m.minScore"
+          :threshold="similarityThreshold"
           :loading="m.loading"
         />
       </div>
@@ -65,71 +107,34 @@
             :placeholder="loading ? 'AI 正在思考…' : '向集美大学思政助手提问（Enter 发送，Shift+Enter 换行）'"
             :disabled="loading"
           ></textarea>
-          <button class="send-btn" :disabled="loading || !input.trim()" @click="onSend">
-            {{ loading ? '…' : '➤' }}
-          </button>
+          <button
+            v-if="loading"
+            class="send-btn stop-btn"
+            title="停止生成"
+            @click="onStop"
+          >■</button>
+          <button v-else class="send-btn" :disabled="!input.trim()" @click="onSend">➤</button>
         </div>
         <div class="input-hint">
           <span v-if="hasProfile" class="hint-ok">
             ✅ 已关联画像：{{ profile.grade || '—' }} · {{ profile.political_status || '—' }} · {{ profile.major || '—' }}
           </span>
           <span v-else class="hint-tip">
-            💡 右侧「👤 画像」填一下，问答和成长路径会更精准
+            💡 左侧「👤 画像」填一下，问答和成长路径会更精准
           </span>
         </div>
       </div>
     </div>
-
-    <!-- ========== 右侧：侧边栏（画像/成长/知识库） ========== -->
-    <aside v-show="showSidebar" class="sidebar">
-      <div class="sidebar-brand">
-        <div class="jmu-logo small"><span>1918</span></div>
-        <div class="sidebar-brand-text">
-          <div class="brand-main">集美大学</div>
-          <div class="brand-sub">JIMEI UNIVERSITY</div>
-        </div>
-      </div>
-
-      <div class="sidebar-tabs">
-        <button
-          v-for="tab in tabs"
-          :key="tab.key"
-          :class="{ active: activeTab === tab.key }"
-          @click="activeTab = tab.key"
-        >
-          {{ tab.icon }} {{ tab.label }}
-        </button>
-      </div>
-
-      <!-- KeepAlive：防止切 tab 组件销毁导致表单数据丢失 -->
-      <div class="sidebar-content">
-        <KeepAlive>
-          <ProfilePanel
-            v-if="activeTab === 'profile'"
-            :key="'profile'"
-            :model-value="profile"
-            @save="saveProfile"
-            @clear="clearProfile"
-          />
-          <GrowthPanel
-            v-else-if="activeTab === 'growth'"
-            :key="'growth'"
-            :profile="profile"
-          />
-          <KnowledgePanel v-else :key="'knowledge'" />
-        </KeepAlive>
-      </div>
-    </aside>
   </div>
 </template>
 
 <script setup>
-import { ref, nextTick, onMounted } from 'vue'
+import { ref, nextTick, onMounted, computed } from 'vue'
 import MessageBubble from './components/MessageBubble.vue'
 import ProfilePanel from './components/ProfilePanel.vue'
 import GrowthPanel from './components/GrowthPanel.vue'
 import KnowledgePanel from './components/KnowledgePanel.vue'
-import { chatStream } from './api'
+import { chatStream, knowledgeStats } from './api'
 
 // ---------- 状态 ----------
 const messages = ref([])
@@ -138,7 +143,7 @@ const showSidebar = ref(true)
 const activeTab = ref('profile')
 
 const profile = ref({
-  name: '', student_id: '', grade: '', major: '',
+  name: '', grade: '', major: '',
   political_status: '', family_status: '',
   academic_status: '', career_intent: '',
 })
@@ -157,7 +162,9 @@ const suggestions = [
   '毕业创业有什么补贴？',
 ]
 
-const hasProfile = () => Object.values(profile.value).some((v) => v && String(v).trim())
+// 必须用 computed：模板里 v-if="hasProfile" 若绑定的是函数，函数对象恒为 truthy，
+// 会导致画像全空时仍误显示"✅ 已关联画像：— · — · —"
+const hasProfile = computed(() => Object.values(profile.value).some((v) => v && String(v).trim()))
 const scrollEl = ref(null)
 const inputEl = ref(null)
 
@@ -175,6 +182,8 @@ function autoResize() {
 }
 
 const loading = ref(false)
+const similarityThreshold = ref(0.5)  // 由后端 /knowledge/stats 下发，统一口径
+let activeController = null
 
 async function onSend() {
   const q = input.value.trim()
@@ -182,15 +191,22 @@ async function onSend() {
   input.value = ''
   inputEl.value.style.height = 'auto'
 
+  // 取最近 3 轮历史（不含当前问题和正在生成的空气泡）
+  const history = messages.value
+    .filter((m) => !m.loading && m.content)
+    .slice(-6)
+    .map((m) => ({ role: m.role, content: m.content }))
+
   messages.value.push({ role: 'user', content: q })
   const aiIdx = messages.value.length
   messages.value.push({ role: 'ai', content: '', sources: [], loading: true })
   scrollToBottom()
 
   loading.value = true
-  chatStream(
+  activeController = chatStream(
     q,
-    hasProfile() ? profile.value : null,
+    hasProfile.value ? profile.value : null,
+    history,
     (delta) => {
       messages.value[aiIdx].content += delta
       scrollToBottom()
@@ -202,12 +218,28 @@ async function onSend() {
       messages.value[aiIdx].minScore = final.min_score
       messages.value[aiIdx].loading = false
       loading.value = false
+      activeController = null
     },
-    () => {
+    (err) => {
       messages.value[aiIdx].loading = false
+      // 中止是用户主动行为，不写错误文案；其他失败给出明确提示
+      if (!messages.value[aiIdx].content && err?.name !== 'AbortError') {
+        messages.value[aiIdx].content = '生成失败，请稍后重试或检查网络。'
+      }
       loading.value = false
+      activeController = null
     }
   )
+}
+
+function onStop() {
+  activeController?.abort()
+  activeController = null
+  loading.value = false
+  // AbortError 不会触发 chatStream 的 onError，需在这里收尾气泡的 loading 状态，
+  // 否则气泡会一直卡在"正在输入"动画
+  const last = messages.value[messages.value.length - 1]
+  if (last && last.role === 'ai') last.loading = false
 }
 
 function ask(s) { input.value = s; onSend() }
@@ -219,6 +251,8 @@ function clearChat() {
 function saveProfile(p) {
   profile.value = { ...p }
   try { localStorage.setItem('jmu_profile', JSON.stringify(p)) } catch {}
+  // 画像变化不影响已有对话：后端已按"画像优先于历史"理解，
+  // 因此保存画像时保留聊天记录，不清空。
 }
 function clearProfile() {
   Object.keys(profile.value).forEach((k) => (profile.value[k] = ''))
@@ -232,10 +266,17 @@ function scrollToBottom() {
   })
 }
 
-onMounted(() => {
+onMounted(async () => {
   try {
     const saved = localStorage.getItem('jmu_profile')
     if (saved) profile.value = { ...profile.value, ...JSON.parse(saved) }
+  } catch {}
+  // 从后端读取相似度阈值，避免前后端口径不一致
+  try {
+    const stats = await knowledgeStats()
+    if (typeof stats.similarity_threshold === 'number') {
+      similarityThreshold.value = stats.similarity_threshold
+    }
   } catch {}
   inputEl.value?.focus()
 })
@@ -366,6 +407,8 @@ onMounted(() => {
   transform: scale(1.05);
 }
 .send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.stop-btn { background: #6B7280; font-size: 14px; }
+.stop-btn:hover { background: #4B5563; }
 
 .input-hint { margin-top: 6px; font-size: 11px; }
 .hint-ok { color: var(--jmu-blue); }

@@ -32,7 +32,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { knowledgeStats, rebuildKnowledge } from '../api'
+import { knowledgeStats, rebuildKnowledge, uploadKnowledge } from '../api'
 
 const stats = ref({})
 const rebuilding = ref(false)
@@ -64,13 +64,10 @@ async function onRebuild() {
 async function onUpload(e) {
   const f = e.target.files?.[0]
   if (!f) return
-  const fd = new FormData()
-  fd.append('file', f)
   msg.value = '上传中…'
   msgType.value = 'info'
   try {
-    const res = await fetch('/api/knowledge/upload', { method: 'POST', body: fd })
-    const data = await res.json()
+    const data = await uploadKnowledge(f)
     msg.value = `✅ ${data.message}`
     msgType.value = 'success'
     await refresh()

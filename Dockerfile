@@ -14,14 +14,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 # --- 1. 先装依赖（利用 Docker 缓存层） ---
-COPY backend/requirements-docker.txt /app/requirements.txt
+COPY backend/requirements.txt /app/requirements.txt
 RUN pip install -r /app/requirements.txt
 
 # --- 2. 复制后端源码 ---
 COPY backend/app /app/app
 COPY backend/data/knowledge /app/data/knowledge
-# Chroma storage 目录（数据持久化用 VOLUME 挂）
-RUN mkdir -p /app/data/storage
+# numpy 向量库持久化目录
+RUN mkdir -p /app/data/storage/vectorstore
 
 # --- 3. 复制前端静态产物（FastAPI 根路径托管） ---
 COPY frontend/dist /app/frontend/dist

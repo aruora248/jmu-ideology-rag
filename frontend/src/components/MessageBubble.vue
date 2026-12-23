@@ -20,7 +20,7 @@
             </div>
           </div>
         </div>
-        <div v-if="min_score != null && min_score < 0.4" class="low-score-warn">
+        <div v-if="min_score != null && min_score < threshold" class="low-score-warn">
           ⚠️ 本条回答匹配度较低，建议核实
         </div>
       </template>
@@ -37,6 +37,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { marked } from 'marked'
+import DOMPurify from 'dompurify'
 
 const props = defineProps({
   role: { type: String, required: true },
@@ -44,12 +45,14 @@ const props = defineProps({
   sources: { type: Array, default: () => [] },
   chunksUsed: { type: Number, default: 0 },
   minScore: { type: Number, default: null },
+  threshold: { type: Number, default: 0.5 },
   loading: { type: Boolean, default: false },
 })
 
 const showSources = ref(false)
 marked.setOptions({ breaks: true, gfm: true })
-const rendered = computed(() => marked.parse(props.content || ''))
+// marked 输出可能含恶意标签（知识库文档内容经 LLM 带出），渲染前必须净化
+const rendered = computed(() => DOMPurify.sanitize(marked.parse(props.content || '')))
 </script>
 
 <style scoped>

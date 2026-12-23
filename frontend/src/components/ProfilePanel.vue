@@ -10,10 +10,6 @@
         <input v-model="profile.name" placeholder="选填" />
       </label>
       <label>
-        <span>学号</span>
-        <input v-model="profile.student_id" placeholder="选填" />
-      </label>
-      <label>
         <span>年级</span>
         <select v-model="profile.grade">
           <option value="">未选择</option>
@@ -37,7 +33,7 @@
         <span>家庭情况</span>
         <select v-model="profile.family_status">
           <option value="">未选择</option>
-          <option>普通</option><option>低保</option><option>建档立卡</option><option>孤儿</option><option>残疾家庭</option>
+          <option>富裕</option><option>普通</option><option>困难</option>
         </select>
       </label>
       <label>
@@ -57,6 +53,15 @@
       <button class="btn-secondary" @click="onClear">🗑 清空</button>
       <button class="btn-primary" @click="onSave">✅ 保存画像</button>
     </div>
+
+    <!-- 保存成功提示：停留 3 秒，可手动关闭 -->
+    <transition name="fade">
+      <div v-if="showSaved" class="saved-toast" role="status">
+        <span class="saved-icon">✓</span>
+        <span>画像已保存，问答和成长路径将使用新信息</span>
+        <button class="saved-close" @click="showSaved = false" aria-label="关闭">×</button>
+      </div>
+    </transition>
 
     <!-- 自定义确认弹窗（比浏览器 confirm 好看） -->
     <transition name="fade">
@@ -79,11 +84,10 @@
 import { reactive, watch, ref } from 'vue'
 
 const props = defineProps({ modelValue: { type: Object, default: () => ({}) } })
-const emit = defineEmits(['save', 'update:modelValue'])
+const emit = defineEmits(['save', 'clear', 'update:modelValue'])
 
 const profile = reactive({
   name: props.modelValue.name || '',
-  student_id: props.modelValue.student_id || '',
   grade: props.modelValue.grade || '',
   major: props.modelValue.major || '',
   political_status: props.modelValue.political_status || '',
@@ -93,14 +97,21 @@ const profile = reactive({
 })
 
 const emptyProfile = () => ({
-  name: '', student_id: '', grade: '', major: '',
+  name: '', grade: '', major: '',
   political_status: '', family_status: '',
   academic_status: '', career_intent: '',
 })
 
 const showConfirm = ref(false)
+const showSaved = ref(false)
+let savedTimer = null
 
-function onSave() { emit('save', { ...profile }) }
+function onSave() {
+  emit('save', { ...profile })
+  showSaved.value = true
+  clearTimeout(savedTimer)
+  savedTimer = setTimeout(() => { showSaved.value = false }, 3000)
+}
 function onClear() {
   // 只有填了内容才弹确认，全空就直接提示
   const hasContent = Object.values(profile).some(v => v && String(v).trim())
@@ -112,7 +123,7 @@ function onClear() {
 }
 function doClear() {
   Object.assign(profile, emptyProfile())   // 清空本地表单
-  emit('save', emptyProfile())             // 通知父组件清 localStorage
+  emit('clear')                            // 通知父组件清空画像并移除 localStorage
   showConfirm.value = false
 }
 
@@ -207,6 +218,27 @@ watch(() => props.modelValue, (v) => {
   box-shadow: 0 2px 6px rgba(139, 35, 35, 0.2);
 }
 .confirm-btn:hover { background: var(--jmu-red-dark); transform: translateY(-1px); }
+
+/* 保存成功提示条 */
+.saved-toast {
+  display: flex; align-items: center; gap: 8px;
+  margin-top: 10px; padding: 9px 12px;
+  background: #F0F7F2; border: 1px solid #C8E0D0;
+  border-radius: var(--radius-sm);
+  font-size: 12px; color: #2D6A3F; line-height: 1.5;
+}
+.saved-icon {
+  flex-shrink: 0; width: 18px; height: 18px; border-radius: 50%;
+  background: #2D6A3F; color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700;
+}
+.saved-close {
+  margin-left: auto; flex-shrink: 0;
+  background: none; border: none; cursor: pointer;
+  font-size: 16px; color: #2D6A3F; line-height: 1;
+  padding: 0 2px;
+}
 
 /* 弹窗过渡动画 */
 .fade-enter-active, .fade-leave-active { transition: opacity 0.2s; }

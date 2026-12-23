@@ -1,5 +1,6 @@
 """全局配置：从 .env 读取，带默认值。"""
 from pathlib import Path
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent  # backend/
@@ -15,7 +16,7 @@ class Settings(BaseSettings):
     # LLM
     llm_provider: str = "siliconflow"
     llm_api_key: str = ""
-    llm_model: str = "Qwen/Qwen2.5-7B-Instruct"
+    llm_model: str = "Qwen2.5-7B-Instruct"
     llm_base_url: str = "https://api.siliconflow.cn/v1"
 
     # Embedding
@@ -29,11 +30,14 @@ class Settings(BaseSettings):
     vector_top_k: int = 6
     keyword_top_k: int = 3
     rerank_top_n: int = 4
-    similarity_threshold: float = 0.35
+    similarity_threshold: float = 0.5
 
     # Rerank
-    rerank_enabled: bool = False
+    rerank_enabled: bool = True
     rerank_model: str = "BAAI/bge-reranker-v2-m3"
+
+    # Admin：管理接口令牌，留空表示本地开发环境不启用鉴权
+    admin_token: str = ""
 
     # Vector Store
     chroma_persist_dir: str = str(BASE_DIR / "data" / "storage" / "vectorstore")
@@ -45,6 +49,16 @@ class Settings(BaseSettings):
     # Server
     server_host: str = "0.0.0.0"
     server_port: int = 8000
+
+    @field_validator("chroma_persist_dir", "knowledge_dir", mode="before")
+    @classmethod
+    def _force_absolute_path(cls, v: str) -> str:
+        """强制转为 BASE_DIR 下的绝对路径，抵御 .env 里写相对路径的坑。"""
+        p = Path(v)
+        if not p.is_absolute():
+            parts = [part for part in p.parts if part not in (".", "")]
+            return str(BASE_DIR.joinpath(*parts))
+        return str(p)
 
 
 settings = Settings()

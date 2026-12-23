@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, UploadFile, File
+from fastapi import APIRouter, HTTPException, UploadFile, File, Header, Depends
 from pydantic import BaseModel
 
 from ..config import settings
@@ -15,14 +15,20 @@ from ..services.vector_store import get_vector_store
 router = APIRouter(prefix="/api/knowledge", tags=["knowledge"])
 
 
+def _check_admin(x_admin_token: str | None = Header(default=None)):
+    """管理接口鉴权。未配置 ADMIN_TOKEN 时（本地开发）直接放行。"""
+    if settings.admin_token and x_admin_token != settings.admin_token:
+        raise HTTPException(status_code=403, detail="无管理权限")
+
+
 class RebuildResp(BaseModel):
     chunks_indexed: int
     message: str
 
 
 @router.post("/rebuild", response_model=RebuildResp, summary="全量重建索引")
-def rebuild_index():
-    """扫描 KNLEDGE_DIR 下所有支持的文档 → 切片 → 向量化 → 写入 Chroma。"""
+def rebuild_index(token: str | None = Depends(_check_admin)):
+    """扫描知识库目录下所有支持的文档 → 切片 → 向量化 → 写入 numpy 向量库。"""
     vs = get_vector_store()
     know_dir = Path(settings.knowledge_dir)
     if not know_dir.exists():
@@ -37,7 +43,7 @@ def rebuild_index():
 
 
 @router.post("/upload", summary="上传单个文档 → 追加索引")
-async def upload_document(file: UploadFile = File(...)):
+async def upload_document(file: UploadFile = File(...), token: str | None = Depends(_check_admin)):
     allowed = {".txt", ".md", ".pdf", ".docx"}
     suffix = Path(file.filename or "").suffix.lower()
     if suffix not in allowed:
@@ -57,7 +63,7 @@ async def upload_document(file: UploadFile = File(...)):
 
 
 @router.delete("/clear", summary="清空向量库")
-def clear_index():
+def clear_index(token: str | None = Depends(_check_admin)):
     vs = get_vector_store()
     vs.clear()
     return {"message": "向量库已清空"}
@@ -76,4 +82,5 @@ def stats():
         "knowledge_docs": doc_count,
         "collection": settings.collection_name,
         "persist_dir": settings.chroma_persist_dir,
+        "similarity_threshold": settings.similarity_threshold,  # 下发前端统一口径
     }

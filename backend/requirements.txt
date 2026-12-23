@@ -4,14 +4,11 @@ pydantic>=2.9.0
 pydantic-settings>=2.5.0
 python-dotenv>=1.0.1
 
-# 向量库
-chromadb>=0.5.0
+# 向量库（纯 numpy，零二进制依赖）
+numpy>=1.26.0
 
 # Embedding & LLM（OpenAI 兼容接口，国内大厂都支持）
 openai>=1.50.0
-
-# Rerank（可选）
-sentence-transformers>=3.0.0
 
 # 文档处理
 pypdf>=5.1.0

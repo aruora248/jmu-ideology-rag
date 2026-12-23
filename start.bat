@@ -6,6 +6,29 @@ echo ========================================
 
 cd /d "%~dp0"
 
+:: ---------- 定位已安装后端依赖的 Python ----------
+:: PATH 中的 python 可能指向不带 uvicorn 的运行时，优先选真正装了依赖的解释器
+set "PY="
+py -3 -c "import uvicorn" >nul 2>&1 && set "PY=py -3"
+if not defined PY (
+    for %%V in (Python313 Python312 Python311 Python310) do (
+        if exist "%LOCALAPPDATA%\Programs\Python\%%V\python.exe" (
+            "%LOCALAPPDATA%\Programs\Python\%%V\python.exe" -c "import uvicorn" >nul 2>&1 && set "PY=%LOCALAPPDATA%\Programs\Python\%%V\python.exe"
+        )
+    )
+)
+if not defined PY (
+    python -c "import uvicorn" >nul 2>&1 && set "PY=python"
+)
+if not defined PY (
+    if exist "%LOCALAPPDATA%\Programs\Python\Python313\python.exe" (
+        set "PY=%LOCALAPPDATA%\Programs\Python\Python313\python.exe"
+    ) else (
+        set "PY=python"
+    )
+)
+echo 使用 Python: %PY%
+
 :: ---------- 后端 ----------
 echo.
 echo [1/2] 安装后端依赖...
@@ -14,7 +37,7 @@ if not exist .env (
     copy .env.example .env
     echo 已从 .env.example 创建 .env，请填入 API Key
 )
-python -m pip install -r requirements.txt -q
+%PY% -m pip install -r requirements.txt -q
 if errorlevel 1 (
     echo 依赖安装失败，请检查 Python/pip
     cd ..
@@ -24,7 +47,7 @@ if errorlevel 1 (
 
 echo.
 echo [2/2] 启动 FastAPI 后端（端口 8000）...
-start "后端 FastAPI" cmd /c "python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+start "后端 FastAPI" cmd /c "%PY% -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
 
 :: ---------- 等后端起来 ----------
 timeout /t 4 /nobreak >nul
