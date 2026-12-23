@@ -36,8 +36,8 @@ SYSTEM_PROMPT = """你是高校思政政策智能助手，回答学生关于奖�
 2. 如果片段不足以回答，请直接说"❓ 知识库暂无此问题对应政策，请咨询辅导员或学工处"，不要硬答。
 3. 章节号只能照抄【参考政策片段】中真实出现的章号或条号（如【第五章】【第十二条】），
    禁止编造片段中不存在的"节"或"条"；片段没有节号时只写章号，用中文数字。
-4. 答案末尾必须附上参考来源，格式：📖 参考来源：政策名称 · 章节路径，
-   其中"章节路径"必须逐字照抄所依据片段的章节路径，不得改写为其他章节或编造条号。
+4. **不要**在答案末尾输出"参考来源"或"📖"等出处行——来源由前端统一以折叠卡片展示，
+   正文只需回答问题本身，保持简洁干净。
 5. 使用口语化但正式的语气，适合大学生阅读。"""
 
 
@@ -221,32 +221,18 @@ class RAGService:
 
     @staticmethod
     def _normalize_citation(answer: str, sources: List[dict]) -> str:
-        """把答案末尾的参考来源行校准为真实命中的出处，防止模型编造章号/条号。"""
-        if not sources:
-            return answer or ""
-        parts = [
-            f"{s['doc_name']} · {s['chapter_path'].split(' > ')[-1]}"
-            for s in sources if s.get("chapter_path")
-        ]
-        if not parts:
-            return answer or ""
-        ref = "📖 参考来源：" + "；".join(parts)
+        """剥离答案末尾的"📖 参考来源：..."行——来源由前端折叠卡片统一展示，
+        正文不再附带出处，保持简洁。即使模型不守规输出了来源行，这里也会清掉。"""
         lines = (answer or "").rstrip().splitlines()
-        out_lines, replaced = [], False
+        out_lines = []
         for line in lines:
-            m = re.search(r"(?:📖\s*)?参考来源[：:].*$", line)
-            if m:
-                prefix = line[:m.start()].rstrip()
-                if prefix:
-                    out_lines.append(prefix)
-                replaced = True
-            else:
-                out_lines.append(line)
-        if not replaced:
-            return (answer or "").rstrip() + "\n\n" + ref
+            # 匹配 "📖 参考来源：..." / "参考来源：..." / "📖 ..." 等行
+            if re.search(r"(?:📖\s*)?参考来源[：:].*$", line) or re.fullmatch(r"\s*📖.*", line):
+                continue
+            out_lines.append(line)
+        # 去掉尾部空行
         while out_lines and not out_lines[-1].strip():
             out_lines.pop()
-        out_lines.append(ref)
         return "\n".join(out_lines)
 
     # ---------- 非流式 ----------
