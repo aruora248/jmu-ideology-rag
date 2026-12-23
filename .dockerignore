@@ -9,7 +9,9 @@ frontend/.vite
 backend/__pycache__
 backend/**/__pycache__
 backend/*.pyc
-backend/data/storage          # Chroma 本地缓存（用 VOLUME 挂）
+backend/data/storage/*          # 运行时缓存不打进镜像
+!backend/data/storage/vectorstore/
+!backend/data/storage/vectorstore/*.npz   # 向量索引必须打进镜像
 backend/.env                   # 绝对不能打真实 Key！
 
 # ========== 仓库/IDE/日志 ==========

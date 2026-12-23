@@ -13,7 +13,10 @@ __pycache__/
 *.pyc
 
 # 🔴 本地数据库 & 缓存
-backend/data/storage/
+backend/data/storage/*
+# 例外：向量索引 .npz 要打进 Docker 镜像，使容器启动即有索引
+!backend/data/storage/vectorstore/
+!backend/data/storage/vectorstore/*.npz
 *.db
 *.sqlite
 *.sqlite3
