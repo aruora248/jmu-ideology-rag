@@ -20,8 +20,8 @@ RUN pip install -r /app/requirements.txt
 # --- 2. 复制后端源码 ---
 COPY backend/app /app/app
 COPY backend/data/knowledge /app/data/knowledge
-# numpy 向量库持久化目录
-RUN mkdir -p /app/data/storage/vectorstore
+# numpy 向量库持久化目录（含预打包的 .npz 索引，容器启动即有索引）
+COPY backend/data/storage /app/data/storage
 
 # --- 3. 复制前端静态产物（FastAPI 根路径托管） ---
 COPY frontend/dist /app/frontend/dist
