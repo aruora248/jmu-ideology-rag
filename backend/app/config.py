@@ -1,6 +1,6 @@
 """全局配置：从 .env 读取，带默认值。"""
 from pathlib import Path
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent  # backend/
@@ -59,6 +59,16 @@ class Settings(BaseSettings):
             parts = [part for part in p.parts if part not in (".", "")]
             return str(BASE_DIR.joinpath(*parts))
         return str(p)
+
+    @model_validator(mode="after")
+    def _fallback_embedding_key(self):
+        """EMBEDDING_API_KEY 缺省时回退到 LLM_API_KEY（硅基流动一个 Key 通吃）。
+
+        避免 Render Blueprint 部署时漏填 embedding key 导致重建索引失败。
+        """
+        if not self.embedding_api_key.strip():
+            self.embedding_api_key = self.llm_api_key
+        return self
 
 
 settings = Settings()
