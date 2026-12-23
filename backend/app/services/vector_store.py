@@ -72,73 +72,58 @@ class NumpyVectorStore:
 
     # ---------- 写入 ----------
     def upsert_chunks(self, chunks: List[DocChunk], batch_size: int = 32):
-        """分批 embedding + upsert，避免免费层（512MB）OOM。
+        """分批 embedding，避免免费层（512MB）OOM。
 
-        原来一次性把全部 chunk（~1100 个）embedding 进内存，峰值 ~400MB+ 容易崩。
-        改成每批 32 个，峰值 ~10MB，且每批用完即释放。
+        每批 embedding 后立即并入内存，不等所有 batch 算完再合并。
         """
         if not chunks:
             return
         self._load()
         emb = get_embedding()
 
-        ids_all: list[str] = []
-        metadatas_all: list[dict] = []
-        texts_all: list[str] = []
-        vectors_all: list[np.ndarray] = []
-
+        # 分批 embedding，逐批并入
         for start in range(0, len(chunks), batch_size):
             batch = chunks[start:start + batch_size]
             texts = [c.content for c in batch]
             vectors = np.array(emb.embed(texts), dtype=np.float32)
+            ids = [f"{c.doc_name}::{c.chapter_no}::{start + i}" for i, c in enumerate(batch)]
+            metadatas = [{
+                "doc_name": c.doc_name,
+                "chapter_path": c.chapter_path,
+                "chapter_no": c.chapter_no,
+            } for c in batch]
 
-            for i, c in enumerate(batch):
-                ids_all.append(f"{c.doc_name}::{c.chapter_no}::{start + i}")
-                metadatas_all.append({
-                    "doc_name": c.doc_name,
-                    "chapter_path": c.chapter_path,
-                    "chapter_no": c.chapter_no,
-                })
-                texts_all.append(c.content)
-            vectors_all.append(vectors)
+            # 删除冲突旧 id（与原逻辑一致）
+            existing_ids = set(self._ids)
+            new_idx_to_remove = [i for i, cid in enumerate(ids) if cid in existing_ids]
+            old_remove_positions = [self._ids.index(ids[i]) for i in new_idx_to_remove]
+            if old_remove_positions:
+                mask = np.ones(len(self._ids), dtype=bool)
+                mask[old_remove_positions] = False
+                self._vectors = self._vectors[mask]
+                self._ids = [self._ids[i] for i, m in enumerate(mask) if m]
+                self._texts = [self._texts[i] for i, m in enumerate(mask) if m]
+                self._metadatas = [self._metadatas[i] for i, m in enumerate(mask) if m]
 
-            log.info("upsert 批次 {}/{} ({}/{} chunks)",
+            # 过滤被替换的新项
+            keep = [i for i in range(len(ids)) if i not in new_idx_to_remove]
+            vectors = vectors[keep]
+            ids = [ids[i] for i in keep]
+            texts = [texts[i] for i in keep]
+            metadatas = [metadatas[i] for i in keep]
+
+            self._vectors = np.vstack([self._vectors, vectors]) if len(ids) else self._vectors
+            self._ids.extend(ids)
+            self._texts.extend(texts)
+            self._metadatas.extend(metadatas)
+
+            log.info("upsert 批次 {}/{} (本批 {} chunks, 总计 {})",
                      start // batch_size + 1,
                      (len(chunks) + batch_size - 1) // batch_size,
-                     min(start + batch_size, len(chunks)), len(chunks))
+                     len(ids), len(self._ids))
 
-        # 合并所有批次的向量
-        vectors = np.vstack(vectors_all) if vectors_all else np.zeros((0, settings.embedding_dim), dtype=np.float32)
-
-        # 先删除冲突的旧 id
-        existing_ids = set(self._ids)
-        new_idx_to_remove = [i for i, cid in enumerate(ids_all) if cid in existing_ids]
-        # 同时也移除 _vectors 中对应的旧项
-        old_remove_positions = [self._ids.index(ids_all[i]) for i in new_idx_to_remove]
-        if old_remove_positions:
-            mask = np.ones(len(self._ids), dtype=bool)
-            mask[old_remove_positions] = False
-            self._vectors = self._vectors[mask]
-            self._ids = [self._ids[i] for i, m in enumerate(mask) if m]
-            self._texts = [self._texts[i] for i, m in enumerate(mask) if m]
-            self._metadatas = [self._metadatas[i] for i, m in enumerate(mask) if m]
-            log.info("upsert: 替换 {} 个旧 chunk", len(old_remove_positions))
-
-        # 过滤掉被替换的项
-        keep_mask = np.ones(len(ids_all), dtype=bool)
-        for i in new_idx_to_remove:
-            keep_mask[i] = False
-        vectors = vectors[keep_mask]
-        ids_all = [ids_all[i] for i in range(len(ids_all)) if keep_mask[i]]
-        texts_all = [texts_all[i] for i in range(len(texts_all)) if keep_mask[i]]
-        metadatas_all = [metadatas_all[i] for i in range(len(metadatas_all)) if keep_mask[i]]
-
-        self._vectors = np.vstack([self._vectors, vectors])
-        self._ids.extend(ids_all)
-        self._texts.extend(texts_all)
-        self._metadatas.extend(metadatas_all)
         self._save()
-        log.info("写入/更新 {} 个 chunk 到 numpy 向量库 (总计 {})", len(ids_all), len(self._ids))
+        log.info("向量库写入完成，总计 {} 个 chunk", len(self._ids))
 
     def clear(self):
         self._reset()

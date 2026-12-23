@@ -34,11 +34,19 @@ def rebuild_index(token: str | None = Depends(_check_admin)):
     if not know_dir.exists():
         know_dir.mkdir(parents=True, exist_ok=True)
         raise HTTPException(status_code=400, detail=f"知识库目录不存在，已创建空目录：{know_dir}")
-    chunks = chunk_directory(know_dir)
+    try:
+        chunks = chunk_directory(know_dir)
+    except Exception as e:
+        log.exception("文档切片失败: {}", e)
+        raise HTTPException(status_code=500, detail=f"文档切片失败: {e}")
     if not chunks:
         return RebuildResp(chunks_indexed=0, message="目录内无可索引文档。请放入 txt/md/pdf/docx 后重建。")
-    vs.clear()
-    vs.upsert_chunks(chunks)
+    try:
+        vs.clear()
+        vs.upsert_chunks(chunks)
+    except Exception as e:
+        log.exception("向量写入失败: {}", e)
+        raise HTTPException(status_code=500, detail=f"向量写入失败: {e}")
     return RebuildResp(chunks_indexed=len(chunks), message=f"索引重建完成，共 {len(chunks)} 个 chunk")
 
 
