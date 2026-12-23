@@ -18,22 +18,31 @@ class EmbeddingService:
         self._client: OpenAI | None = None
         self._async_client: AsyncOpenAI | None = None
 
+    def _resolve_api_key(self) -> str:
+        """Embedding Key 缺省时回退到 LLM Key（硅基流动一个 Key 通吃）。"""
+        key = (settings.embedding_api_key or "").strip()
+        if not key:
+            key = (settings.llm_api_key or "").strip()
+        return key
+
     def _ensure(self):
         if self._client is None:
-            if not settings.embedding_api_key:
-                raise RuntimeError("EMBEDDING_API_KEY 未配置")
+            key = self._resolve_api_key()
+            if not key:
+                raise RuntimeError("EMBEDDING_API_KEY 与 LLM_API_KEY 均未配置")
             self._client = OpenAI(
-                api_key=settings.embedding_api_key,
+                api_key=key,
                 base_url=settings.embedding_base_url,
             )
         return self._client
 
     def ensure_async(self):
         if self._async_client is None:
-            if not settings.embedding_api_key:
-                raise RuntimeError("EMBEDDING_API_KEY 未配置")
+            key = self._resolve_api_key()
+            if not key:
+                raise RuntimeError("EMBEDDING_API_KEY 与 LLM_API_KEY 均未配置")
             self._async_client = AsyncOpenAI(
-                api_key=settings.embedding_api_key,
+                api_key=key,
                 base_url=settings.embedding_base_url,
             )
         return self._async_client
