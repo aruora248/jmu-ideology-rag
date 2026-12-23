@@ -117,8 +117,14 @@ from .config import settings
 from .core.logger import log
 from .api import chat, knowledge, profile
 
-# 前端 dist 路径（相对于 backend/app/main.py 向上两级）
-FRONTEND_DIST = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
+# 前端 dist 路径：兼容本地布局与 Docker 容器布局
+# 本地: <root>/backend/app/main.py -> <root>/frontend/dist   (向上3级)
+# 容器: /app/app/main.py            -> /app/frontend/dist    (向上2级)
+_FRONTEND_CANDIDATES = [
+    Path(__file__).resolve().parent.parent.parent / "frontend" / "dist",
+    Path(__file__).resolve().parent.parent / "frontend" / "dist",
+]
+FRONTEND_DIST = next((p for p in _FRONTEND_CANDIDATES if p.exists()), _FRONTEND_CANDIDATES[0])
 
 app = FastAPI(
     title="智能思政 RAG 助手",
